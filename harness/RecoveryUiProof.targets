@@ -1,0 +1,34 @@
+<Project>
+  <!-- Opt in with CustomAfterMicrosoftCommonTargets; preserve all repository imports and references. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'OpenClaw.Tray.UITests'">
+    <Compile Include="$(MSBuildThisFileDirectory)ConnectionPageRecoveryMountedProofTests.cs"
+             Link="ExternalProof\ConnectionPageRecoveryMountedProofTests.cs" />
+  </ItemGroup>
+
+  <Target Name="CopyExternalRecoveryPageProofResource"
+          AfterTargets="CopyStoreMigrationWindowTestResources"
+          Condition="'$(MSBuildProjectName)' == 'OpenClaw.Tray.UITests'">
+    <ItemGroup>
+      <_RecoveryProofTrayReference Include="@(ReferenceCopyLocalPaths)"
+          Condition="'%(Filename)' == 'OpenClaw.Tray.WinUI' and '%(Extension)' == '.dll'" />
+    </ItemGroup>
+    <Error Condition="'@(_RecoveryProofTrayReference->Count())' != '1'"
+           Text="Recovery proof requires exactly one resolved production Tray assembly." />
+    <ItemGroup>
+      <_RecoveryProofSourceXbf Include="@(_RecoveryProofTrayReference->'%(RootDir)%(Directory)Pages\ConnectionPage.xbf')" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_RecoveryProofSourceXbf.Identity)')"
+           Text="The resolved production Tray build has no compiled ConnectionPage.xbf." />
+    <Copy SourceFiles="@(_RecoveryProofSourceXbf)" DestinationFolder="$(TargetDir)Pages" SkipUnchangedFiles="false" />
+    <GetFileHash Files="@(_RecoveryProofSourceXbf)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_RecoveryProofSourceHash" />
+    </GetFileHash>
+    <GetFileHash Files="$(TargetDir)Pages\ConnectionPage.xbf" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_RecoveryProofCopiedHash" />
+    </GetFileHash>
+    <Error Condition="'@(_RecoveryProofSourceHash->'%(FileHash)')' != '@(_RecoveryProofCopiedHash->'%(FileHash)')'"
+           Text="The mounted recovery XBF differs from the resolved production Tray build." />
+    <Message Importance="High"
+             Text="External recovery component proof: $(TargetDir)Pages\ConnectionPage.xbf SHA256=@(_RecoveryProofCopiedHash->'%(FileHash)')" />
+  </Target>
+</Project>
